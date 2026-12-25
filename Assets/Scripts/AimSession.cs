@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum GameMode { Gridshot, Flick, Tracking }
+public enum GameMode { Gridshot, Flick, Tracking, Rhythm }
 
 public class Target
 {

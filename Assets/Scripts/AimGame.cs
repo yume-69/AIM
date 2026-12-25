@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>入力・描画・画面遷移。再生すると自動で起動するため、シーンへの配置は不要。</summary>
-public class AimGame : MonoBehaviour
+public partial class AimGame : MonoBehaviour
 {
     enum State { Menu, Countdown, Playing, Paused, Result }
 
@@ -17,6 +17,7 @@ public class AimGame : MonoBehaviour
         "3つの的を素早く撃つ",
         "一瞬だけ出る小さい的を狙う",
         "動く的に照準を合わせ続ける（クリック不要）",
+        "お手本を覚えて、拍に合わせて撃ち返す",
     };
 
     State state = State.Menu;
@@ -44,11 +45,13 @@ public class AimGame : MonoBehaviour
         fov = PlayerPrefs.GetFloat("fov", 103f);
         crosshair = PlayerPrefs.GetFloat("crosshair", 8f);
         volume = PlayerPrefs.GetFloat("volume", 0.5f);
+        audioOffset = PlayerPrefs.GetFloat("audioOffset", 60f);
 
         QualitySettings.vSyncCount = 0; // 入力遅延を減らす
         Application.targetFrameRate = 240;
 
         BuildWorld();
+        art = new CharacterArt();
         audioSource = gameObject.AddComponent<AudioSource>();
         hitSound = CreateBeep("Hit", 1100f, 0.07f);
         missSound = CreateBeep("Miss", 180f, 0.09f);
@@ -71,7 +74,15 @@ public class AimGame : MonoBehaviour
         if (state == State.Countdown)
         {
             countdown -= Time.deltaTime;
-            if (countdown <= 0f) state = State.Playing;
+            if (countdown <= 0f)
+            {
+                state = State.Playing;
+                if (rhythm != null) PlayMusic();
+            }
+        }
+        else if (state == State.Playing && rhythm != null)
+        {
+            UpdateRhythm(cam.transform.forward);
         }
         else if (state == State.Playing)
         {
@@ -84,6 +95,7 @@ public class AimGame : MonoBehaviour
         }
 
         UpdateTargetViews();
+        UpdateRhythmViews();
     }
 
     void OnApplicationFocus(bool focused)
@@ -94,7 +106,10 @@ public class AimGame : MonoBehaviour
     void StartGame(GameMode newMode)
     {
         mode = newMode;
-        session = new AimSession(mode, new System.Random());
+        session = null;
+        rhythm = null;
+        if (mode == GameMode.Rhythm) StartRhythm();
+        else session = new AimSession(mode, new System.Random());
         yaw = pitch = 0f;
         cam.transform.rotation = Quaternion.identity;
         BeginCountdown();
@@ -111,6 +126,7 @@ public class AimGame : MonoBehaviour
     void Pause()
     {
         state = State.Paused;
+        if (rhythm != null) PauseMusic();
         SetCursor(false);
     }
 
@@ -118,9 +134,10 @@ public class AimGame : MonoBehaviour
     {
         state = State.Result;
         SetCursor(false);
+        int score = rhythm != null ? rhythm.Score : session.Score;
         int previous = BestScore(mode);
-        newBest = session.Score > previous;
-        best = Mathf.Max(previous, session.Score);
+        newBest = score > previous;
+        best = Mathf.Max(previous, score);
         PlayerPrefs.SetInt("best_" + mode, best);
         PlayerPrefs.Save();
     }
@@ -128,7 +145,9 @@ public class AimGame : MonoBehaviour
     void BackToMenu()
     {
         SaveSettings();
+        StopMusic();
         session = null;
+        rhythm = null;
         state = State.Menu;
     }
 
@@ -154,6 +173,7 @@ public class AimGame : MonoBehaviour
         PlayerPrefs.SetFloat("fov", fov);
         PlayerPrefs.SetFloat("crosshair", crosshair);
         PlayerPrefs.SetFloat("volume", volume);
+        PlayerPrefs.SetFloat("audioOffset", audioOffset);
         PlayerPrefs.Save();
     }
 
@@ -277,26 +297,27 @@ public class AimGame : MonoBehaviour
     {
         Dim(width);
         float x = width / 2f - 300f;
-        GUI.Label(new Rect(x, 40f, 600f, 80f), "AIM TRAINER", title);
+        GUI.Label(new Rect(x, 25f, 600f, 80f), "AIM TRAINER", title);
 
         for (int i = 0; i < ModeHelp.Length; i++)
         {
             var m = (GameMode)i;
-            float y = 145f + i * 95f;
-            if (GUI.Button(new Rect(x, y, 600f, 50f), m + "    BEST " + BestScore(m), button)) StartGame(m);
-            GUI.Label(new Rect(x, y + 50f, 600f, 32f), ModeHelp[i], body);
+            float y = 120f + i * 75f;
+            if (GUI.Button(new Rect(x, y, 600f, 42f), m + "    BEST " + BestScore(m), button)) StartGame(m);
+            GUI.Label(new Rect(x, y + 42f, 600f, 28f), ModeHelp[i], body);
         }
 
-        DrawSettings(x, 450f);
-        if (GUI.Button(new Rect(x + 200f, 645f, 200f, 44f), "終了", button)) Application.Quit();
+        DrawSettings(x, 430f);
+        if (GUI.Button(new Rect(x + 200f, 655f, 200f, 44f), "終了", button)) Application.Quit();
     }
 
     void DrawSettings(float x, float y)
     {
         sensitivity = Slider(x, y, "感度", sensitivity, 0.05f, 3f, "0.00");
-        fov = Slider(x, y + 42f, "視野角（横）", fov, 70f, 120f, "0");
-        crosshair = Slider(x, y + 84f, "照準の大きさ", crosshair, 2f, 20f, "0");
-        volume = Slider(x, y + 126f, "音量", volume, 0f, 1f, "0.00");
+        fov = Slider(x, y + 40f, "視野角（横）", fov, 70f, 120f, "0");
+        crosshair = Slider(x, y + 80f, "照準の大きさ", crosshair, 2f, 20f, "0");
+        volume = Slider(x, y + 120f, "音量", volume, 0f, 1f, "0.00");
+        audioOffset = Slider(x, y + 160f, "音の遅れ（ms）", audioOffset, MinOffset, MaxOffset, "0");
     }
 
     float Slider(float x, float y, string label, float value, float min, float max, string format)
@@ -321,6 +342,15 @@ public class AimGame : MonoBehaviour
     {
         Dim(width);
         float x = width / 2f - 300f;
+        if (rhythm != null) DrawRhythmResult(width);
+        else DrawAimResult(x);
+
+        if (GUI.Button(new Rect(x + 150f, 450f, 300f, 50f), "もう一度", button)) StartGame(mode);
+        else if (GUI.Button(new Rect(x + 150f, 515f, 300f, 50f), "メニューへ", button)) BackToMenu();
+    }
+
+    void DrawAimResult(float x)
+    {
         GUI.Label(new Rect(x, 60f, 600f, 50f), mode.ToString(), heading);
         GUI.Label(new Rect(x, 115f, 600f, 110f), session.Score.ToString(), big);
         GUI.Label(new Rect(x, 230f, 600f, 40f), newBest ? "自己ベスト更新！" : "ベスト " + best, heading);
@@ -339,23 +369,26 @@ public class AimGame : MonoBehaviour
             if (mode == GameMode.Flick) details += "\n時間切れ  " + session.Expired;
         }
         GUI.Label(new Rect(x, 295f, 600f, 120f), details, body);
-
-        if (GUI.Button(new Rect(x + 150f, 450f, 300f, 50f), "もう一度", button)) StartGame(mode);
-        else if (GUI.Button(new Rect(x + 150f, 515f, 300f, 50f), "メニューへ", button)) BackToMenu();
     }
 
     void DrawHud(float width)
     {
         float center = width / 2f;
-        GUI.Label(new Rect(center - 350f, 15f, 200f, 40f), "SCORE " + session.Score, heading);
-        GUI.Label(new Rect(center - 100f, 15f, 200f, 40f), session.TimeLeft.ToString("0.0"), heading);
-        GUI.Label(new Rect(center + 150f, 15f, 200f, 40f), (session.Accuracy * 100f).ToString("0") + "%", heading);
+        if (rhythm != null) DrawRhythmHud(width);
+        else DrawAimHud(center);
 
         if (state == State.Countdown)
             GUI.Label(new Rect(center - 100f, 180f, 200f, 110f), Mathf.CeilToInt(countdown).ToString(), big);
 
         Fill(new Rect(center - crosshair, 359f, crosshair * 2f, 2f), Color.green);
         Fill(new Rect(center - 1f, 360f - crosshair, 2f, crosshair * 2f), Color.green);
+    }
+
+    void DrawAimHud(float center)
+    {
+        GUI.Label(new Rect(center - 350f, 15f, 200f, 40f), "SCORE " + session.Score, heading);
+        GUI.Label(new Rect(center - 100f, 15f, 200f, 40f), session.TimeLeft.ToString("0.0"), heading);
+        GUI.Label(new Rect(center + 150f, 15f, 200f, 40f), (session.Accuracy * 100f).ToString("0") + "%", heading);
     }
 
     static void Dim(float width) => Fill(new Rect(0f, 0f, width, 720f), new Color(0f, 0f, 0f, 0.6f));
