@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>AIM エイムとリズム</title>
+<meta name="claude:search" content="ブラウザで遊ぶエイム練習とリズムゲーム。エイム練習はGridshot・Flick・Trackingの3種類で各60秒、リズムゲームはお手本を覚えて拍に合わせて撃ち返す。スマホのタップやスワイプ、PCのマウスで操作する。緑の射撃場とピンクの舞台に黄色いキャラとねこが登場する。aim trainer、エイムラボ風、リズム天国風。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-theme-mode="aim">
+<canvas id="stage"></canvas>
+
+<div id="hud" hidden>
+  <span id="hud-score"></span>
+  <span id="hud-main"></span>
+  <span id="hud-side"></span>
+  <button id="pause-button" type="button" aria-label="一時停止"><i></i><i></i></button>
+</div>
+<p id="cue" hidden></p>
+<p id="count" hidden></p>
+<button id="fire" type="button" hidden>撃つ</button>
+
+<main id="menu" class="screen">
+  <section class="hero" aria-hidden="true">
+    <div class="peek"><img data-art="target_normal" alt=""></div>
+    <img class="navi" data-art="navi_call" alt="">
+    <div class="peek"><img data-art="target_pose" alt=""></div>
+  </section>
+  <section class="panel">
+    <h1>AIM</h1>
+    <div class="tabs" role="group" aria-label="遊ぶモード">
+      <button id="tab-aim" type="button">エイム練習</button>
+      <button id="tab-rhythm" type="button">リズムゲーム</button>
+    </div>
+    <div id="modes"></div>
+    <details id="settings-box">
+      <summary>設定</summary>
+      <div class="settings-slot">
+        <div id="settings">
+          <label for="control">操作<select id="control">
+            <option value="tap">的を直接タップ</option>
+            <option value="swipe">スワイプで照準を動かす</option>
+            <option value="mouse">マウスで照準を動かす</option>
+          </select></label>
+          <label for="sensitivity" data-for="mouse">感度<output></output><input id="sensitivity" type="range" min="0.05" max="3" step="0.01"></label>
+          <label for="swipe" data-for="swipe">スワイプ感度<output></output><input id="swipe" type="range" min="0.5" max="4" step="0.1"></label>
+          <label for="fov" data-for="mouse swipe">視野角<output></output><input id="fov" type="range" min="60" max="120" step="1"></label>
+          <label for="crosshair" data-for="mouse swipe">照準の大きさ<output></output><input id="crosshair" type="range" min="4" max="24" step="1"></label>
+          <label for="volume">音量<output></output><input id="volume" type="range" min="0" max="1" step="0.05"></label>
+          <label for="offset" data-for="rhythm">音の遅れ（ms）<output></output><input id="offset" type="range" min="-100" max="300" step="1"></label>
+        </div>
+      </div>
+    </details>
+  </section>
+</main>
+
+<section id="paused" class="screen" hidden>
+  <div class="panel">
+    <h2>一時停止</h2>
+    <p id="notice" role="status"></p>
+    <div class="settings-slot"></div>
+    <button id="resume" class="primary" type="button">再開</button>
+    <button data-menu type="button">メニューへ</button>
+  </div>
+</section>
+
+<section id="result" class="screen" hidden>
+  <div class="panel">
+    <img id="result-navi" alt="">
+    <h2 id="result-title"></h2>
+    <p id="result-best"></p>
+    <dl id="result-stats"></dl>
+    <button id="fix-offset" type="button" hidden>音のズレを補正する</button>
+    <button id="retry" class="primary" type="button">もう一度</button>
+    <button data-menu type="button">メニューへ</button>
+  </div>
+</section>
+
+<script src="js/rules.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/art.js"></script>
+<script src="js/view.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
