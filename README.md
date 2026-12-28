@@ -54,5 +54,3 @@
 - `web/js/view.js`：3D空間の描画
 - `web/js/game.js`：画面の切り替え・操作・設定
 - `web/tests/rules.test.js`：ルールのテスト（`node web/tests/rules.test.js`）
-
-`Assets/`、`Packages/`、`ProjectSettings/` は以前のUnity版です（更新停止中）。
