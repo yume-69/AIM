@@ -12,13 +12,8 @@ public partial class AimGame : MonoBehaviour
 
     static readonly Color TargetColor = new Color(0.1f, 0.85f, 0.95f);
     static readonly Color TrackedColor = new Color(1f, 0.45f, 0.2f);
-    static readonly string[] ModeHelp =
-    {
-        "3つの的を素早く撃つ",
-        "一瞬だけ出る小さい的を狙う",
-        "動く的に照準を合わせ続ける（クリック不要）",
-        "お手本を覚えて、拍に合わせて撃ち返す",
-    };
+    static readonly Color AimAccent = new Color(0.3f, 0.9f, 1f);
+    static readonly Color RhythmAccent = new Color(1f, 0.6f, 0.75f);
 
     State state = State.Menu;
     GameMode mode;
@@ -27,6 +22,7 @@ public partial class AimGame : MonoBehaviour
     float yaw, pitch;
     int best;
     bool newBest;
+    bool rhythmMenu; // メニューでリズムゲーム側を開いているか
 
     float sensitivity, fov, crosshair, volume;
 
@@ -46,6 +42,7 @@ public partial class AimGame : MonoBehaviour
         crosshair = PlayerPrefs.GetFloat("crosshair", 8f);
         volume = PlayerPrefs.GetFloat("volume", 0.5f);
         audioOffset = PlayerPrefs.GetFloat("audioOffset", 60f);
+        rhythmMenu = PlayerPrefs.GetInt("rhythmMenu", 0) == 1;
 
         QualitySettings.vSyncCount = 0; // 入力遅延を減らす
         Application.targetFrameRate = 240;
@@ -174,6 +171,7 @@ public partial class AimGame : MonoBehaviour
         PlayerPrefs.SetFloat("crosshair", crosshair);
         PlayerPrefs.SetFloat("volume", volume);
         PlayerPrefs.SetFloat("audioOffset", audioOffset);
+        PlayerPrefs.SetInt("rhythmMenu", rhythmMenu ? 1 : 0);
         PlayerPrefs.Save();
     }
 
@@ -299,25 +297,55 @@ public partial class AimGame : MonoBehaviour
         float x = width / 2f - 300f;
         GUI.Label(new Rect(x, 25f, 600f, 80f), "AIM TRAINER", title);
 
-        for (int i = 0; i < ModeHelp.Length; i++)
+        if (MenuTab(new Rect(x, 115f, 295f, 50f), "エイム練習", !rhythmMenu, AimAccent)) SwitchMenu(false);
+        if (MenuTab(new Rect(x + 305f, 115f, 295f, 50f), "リズムゲーム", rhythmMenu, RhythmAccent)) SwitchMenu(true);
+
+        if (rhythmMenu)
         {
-            var m = (GameMode)i;
-            float y = 120f + i * 75f;
-            if (GUI.Button(new Rect(x, y, 600f, 42f), m + "    BEST " + BestScore(m), button)) StartGame(m);
-            GUI.Label(new Rect(x, y + 42f, 600f, 28f), ModeHelp[i], body);
+            DrawCharacter(CharacterArt.NaviNormal, new Rect(x + 210f, 175f, 180f, 150f));
+            ModeButton(x, 335f, GameMode.Rhythm, "お手本を覚えて、拍に合わせて撃ち返す");
+        }
+        else
+        {
+            ModeButton(x, 185f, GameMode.Gridshot, "3つの的を素早く撃つ");
+            ModeButton(x, 260f, GameMode.Flick, "一瞬だけ出る小さい的を狙う");
+            ModeButton(x, 335f, GameMode.Tracking, "動く的に照準を合わせ続ける（クリック不要）");
         }
 
-        DrawSettings(x, 430f);
+        DrawSettings(x, 430f, rhythmMenu);
         if (GUI.Button(new Rect(x + 200f, 655f, 200f, 44f), "終了", button)) Application.Quit();
     }
 
-    void DrawSettings(float x, float y)
+    /// <summary>選択中は色付きで表示する切り替えボタン。選択中でないものを押したらtrue。</summary>
+    bool MenuTab(Rect rect, string label, bool selected, Color accent)
+    {
+        var previous = GUI.backgroundColor;
+        GUI.backgroundColor = selected ? accent : Color.gray;
+        bool clicked = GUI.Button(rect, label, button);
+        GUI.backgroundColor = previous;
+        if (selected) Fill(new Rect(rect.x, rect.yMax, rect.width, 4f), accent);
+        return clicked && !selected;
+    }
+
+    void SwitchMenu(bool toRhythm)
+    {
+        rhythmMenu = toRhythm;
+        SaveSettings();
+    }
+
+    void ModeButton(float x, float y, GameMode m, string help)
+    {
+        if (GUI.Button(new Rect(x, y, 600f, 42f), m + "    BEST " + BestScore(m), button)) StartGame(m);
+        GUI.Label(new Rect(x, y + 42f, 600f, 28f), help, body);
+    }
+
+    void DrawSettings(float x, float y, bool showAudioOffset)
     {
         sensitivity = Slider(x, y, "感度", sensitivity, 0.05f, 3f, "0.00");
         fov = Slider(x, y + 40f, "視野角（横）", fov, 70f, 120f, "0");
         crosshair = Slider(x, y + 80f, "照準の大きさ", crosshair, 2f, 20f, "0");
         volume = Slider(x, y + 120f, "音量", volume, 0f, 1f, "0.00");
-        audioOffset = Slider(x, y + 160f, "音の遅れ（ms）", audioOffset, MinOffset, MaxOffset, "0");
+        if (showAudioOffset) audioOffset = Slider(x, y + 160f, "音の遅れ（ms）", audioOffset, MinOffset, MaxOffset, "0");
     }
 
     float Slider(float x, float y, string label, float value, float min, float max, string format)
@@ -333,7 +361,7 @@ public partial class AimGame : MonoBehaviour
         Dim(width);
         float x = width / 2f - 300f;
         GUI.Label(new Rect(x, 100f, 600f, 80f), "一時停止", title);
-        DrawSettings(x, 230f);
+        DrawSettings(x, 230f, rhythm != null);
         if (GUI.Button(new Rect(x + 150f, 440f, 300f, 50f), "再開", button)) BeginCountdown();
         if (GUI.Button(new Rect(x + 150f, 505f, 300f, 50f), "メニューへ", button)) BackToMenu();
     }
